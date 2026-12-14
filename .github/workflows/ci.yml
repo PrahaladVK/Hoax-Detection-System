@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      # The sentiment model is optional and the tests don't use it, so skip
+      # the large PyTorch and transformers downloads.
+      - name: Install
+        run: |
+          grep -vE '^(torch|transformers)==' requirements.txt > requirements-ci.txt
+          pip install -r requirements-ci.txt -r requirements-dev.txt
+          python -m textblob.download_corpora lite
+      - name: Lint
+        run: ruff check .
+      - name: Check formatting
+        run: ruff format --check .
+      - name: Test
+        run: pytest -q
+      - name: Score a sample of the dataset
+        run: python evaluate.py --per-file 100
